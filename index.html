@@ -226,6 +226,7 @@ dialog ::placeholder{color:#a19cb6;opacity:1}
 /* OBS-Overlay: index.html?view=overlay, gestaltet für 400 x 800, skaliert mit der Breite der Browserquelle */
 body.overlay{background:transparent;overflow:hidden}
 .ov{width:400px;transform-origin:0 0;display:flex;flex-direction:column;background:var(--grund);border-radius:32px;overflow:hidden}
+body.fenster{background:var(--grund)}body.fenster .ov{border-radius:0}
 .ov header{padding:20px 24px 18px;flex:none}
 .ov h1{font-size:2rem;line-height:1.05;font-weight:800;letter-spacing:-.02em;color:var(--c);margin-top:12px;text-wrap:balance;overflow-wrap:anywhere}
 .ov-uhr{font-size:5.2rem;line-height:1.05;font-weight:750;letter-spacing:-.03em}
@@ -510,7 +511,7 @@ const OVERLAY=new URLSearchParams(location.search).get('view')==='overlay';
 // OBS-Overlay: oben fest das aktuelle Spiel, darunter laufen alle Spiele langsam auf und ab
 let ovY=0,ovRichtung=1,ovPause=0,ovZeit=0;
 function overlayZeichnen(gs,laufend,fertig){
-  document.body.classList.add('overlay');
+  document.body.classList.add('overlay'); document.body.classList.toggle('fenster',new URLSearchParams(location.search).has('fenster'));
   // läuft gerade nichts, bleibt das zuletzt gespielte Spiel stehen
   const ende=g=>Math.max(0,...S.spiele[g.id].segs.map(q=>q.e||0)), g=laufend||gs.filter(ende).sort((a,b)=>ende(b)-ende(a))[0];
   const f=g&&gFertig(g),[n,m]=g?punkte(g):[0,0];
@@ -569,7 +570,7 @@ function tick(){
 }
 function dialogZeichnen(){
   const an=(k,w,ja,t)=>`<label class="reihe"><input type="checkbox" data-e="${k}" data-w="${w}" ${ja?'checked':''}> ${t}</label>`;
-  $('#dialog').innerHTML=`<h2>Einstellungen</h2><h3>Ablauf</h3>${an('parallel','',S.parallel,'Mehrere Spieltimer gleichzeitig')}${an('ton','',S.ton,'Sound bei Erfolgen')}
+  $('#dialog').innerHTML=`<h2>Einstellungen</h2><h3>Mini-Fenster</h3><p class="hinweis" style="margin:0 0 12px">Zeigt das Overlay als kleines Fenster, das über allen anderen Fenstern bleibt. Diese Seite muss dabei offen bleiben.</p><button class="knopf" data-a="mini">${window.documentPictureInPicture?.window?'Mini-Fenster schließen':'Mini-Fenster öffnen'}</button><h3>Ablauf</h3>${an('parallel','',S.parallel,'Mehrere Spieltimer gleichzeitig')}${an('ton','',S.ton,'Sound bei Erfolgen')}
    <h3>Namen für die League-Auslosung</h3>${S.leute.map((n,i)=>`<div class="reihe"><input type="text" maxlength="16" data-e="leute" data-w="${i}" value="${esc(n)}" aria-label="Name ${i+1}"></div>`).join('')}
    <h3>Diese Spiele zählen</h3>${SPIELE.map(g=>an('spiel',g.id,!S.aus[g.id],esc(g.name))).join('')}
    <button class="knopf" style="margin-top:8px" data-a="spielNeu">Spiel hinzufügen</button>
@@ -587,7 +588,7 @@ function konfetti(farben){ if(matchMedia('(prefers-reduced-motion:reduce)').matc
 let ac; function ton(f){ if(!S.ton) return; try{ ac=ac||new (window.AudioContext||webkitAudioContext)(); f.forEach((hz,i)=>{ const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.11;
   o.type='triangle';o.frequency.value=hz;v.gain.setValueAtTime(.18,t);v.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.26) }) }catch(e){} }
 
-const ZUSCHAUER=['waehlen','zufall','statistik','radDrehen','radZu','rollenZu','schliessen','edZu','sichern','anmelden','loginZu','abmelden'];
+const ZUSCHAUER=['waehlen','zufall','statistik','mini','radDrehen','radZu','rollenZu','schliessen','edZu','sichern','anmelden','loginZu','abmelden'];
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b||b.disabled) return;
   if(!Speicher.darf()&&!ZUSCHAUER.includes(b.dataset.a)){ if(Speicher.fb&&Speicher.geladen) aktionen.anmelden(); else melden('Die Verbindung wird noch aufgebaut'); return }
   aktionen[b.dataset.a](b.dataset.id,b.dataset.a==='minuten'?+b.dataset.b:b.dataset.b,b.dataset.c,b) });
@@ -698,6 +699,13 @@ Object.assign(aktionen,{
   radStart(){ const id=rad.treffer; $('#rad').close(); if(STATISTIK()) location.hash=''; if(spiel(id)&&!laeuft(S.spiele[id])) aktionen.uhr(id) },
   statistik(){ location.hash=STATISTIK()?'':'statistik' },
   radZu(){ $('#rad').close() },
+  async mini(){ // schwebt in Chrome und Edge über allen anderen Fenstern
+    $('#dialog').close(); const url=location.pathname+'?view=overlay&fenster=1', pip=window.documentPictureInPicture;
+    if(pip&&pip.window){ pip.window.close(); return }
+    if(pip) try{ const w=await pip.requestWindow({width:360,height:620}), f=w.document.createElement('iframe');
+      w.document.title='Win-Challenge'; w.document.body.style.cssText='margin:0;height:100vh;overflow:hidden;background:#1b1a26';
+      f.src=new URL(url,location.href).href; f.title='Win-Challenge'; f.style.cssText='border:0;width:100%;height:100%;display:block'; w.document.body.append(f); return }catch(e){ console.warn(e) }
+    if(window.open(url,'win-challenge-mini','popup,width=360,height=620')) melden('Dieser Browser kann es nicht oben halten. In Chrome oder Edge klappt es.'); else melden('Der Browser hat das Fenster blockiert. Erlaubt Pop-ups für diese Seite.') },
   rollen(){ const leute=S.leute.map(n=>n.trim()).filter(Boolean); if(!leute.length){ melden('Tragt zuerst Namen in den Einstellungen ein'); return }
     const namen=mischen([...leute,...Array(5-leute.length).fill('')]); los={namen,leute,fest:0,gespeichert:false};
     $('#rollen').innerHTML=`<h2>League-Rollen</h2><ul class="lose">${ROLLEN.map(r=>`<li><span>${r}</span><b>&nbsp;</b></li>`).join('')}</ul><div class="leiste"><button class="knopf haupt" data-a="rollenZu">Passt</button><button class="knopf" data-a="rollen">Noch mal losen</button></div>`;

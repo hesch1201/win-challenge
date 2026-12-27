@@ -225,14 +225,14 @@ dialog ::placeholder{color:#a19cb6;opacity:1}
 
 /* OBS-Overlay: index.html?view=overlay, gestaltet für 400 x 800, skaliert mit der Breite der Browserquelle */
 body.overlay{background:transparent;overflow:hidden}
-.ov{zoom:calc(100vw / 400px);width:400px;height:calc(100vh / (100vw / 400px));display:flex;flex-direction:column;background:var(--grund);border-radius:32px;overflow:hidden}
+.ov{width:400px;transform-origin:0 0;display:flex;flex-direction:column;background:var(--grund);border-radius:32px;overflow:hidden}
 .ov header{padding:20px 24px 18px;flex:none}
 .ov h1{font-size:2rem;line-height:1.05;font-weight:800;letter-spacing:-.02em;color:var(--c);margin-top:12px;text-wrap:balance;overflow-wrap:anywhere}
 .ov-uhr{font-size:5.2rem;line-height:1.05;font-weight:750;letter-spacing:-.03em}
 .ov-uhr.steht{color:var(--leise)}
 .ov-stand{display:flex;justify-content:space-between;gap:12px;font-size:1.1rem;font-weight:600;color:var(--leise)}
 .ov .balken{height:12px;border-radius:6px;margin-top:8px}.ov .balken i{border-radius:6px}
-.ov-fenster{flex:1;min-height:0;overflow:hidden;margin:0 14px 14px;border-radius:20px}
+.ov-fenster{flex:0 1 auto;min-height:0;overflow:hidden;margin:0 14px 14px;border-radius:20px}
 .ov-fenster ul{list-style:none;padding:0;display:grid;gap:8px;will-change:transform}
 .ov-fenster li{position:relative;isolation:isolate;overflow:hidden;min-height:62px;padding:8px 16px;border-radius:20px;background:var(--flaeche);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:1.15rem}
 .ov-fenster li::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);z-index:-1;background:color-mix(in srgb,var(--c) 34%,transparent)}
@@ -519,8 +519,12 @@ function overlayZeichnen(gs,laufend,fertig){
      ${g?`<h1>${esc(g.name)}</h1><div class="ov-uhr ${laufend?'':'steht'}">${uhr(g.id)}</div>
      <div class="ov-stand"><span class="zahl">${f?'Geschafft!':`${n} von ${m} geschafft`}</span><span>${laufend||f?'':'Pause'}</span></div><span class="balken"><i class="${n?'':'null'}" style="width:${anteil(g)}%"></i></span>`:'<h1>Gleich geht’s los</h1>'}</header>
      <div class="ov-fenster"><ul>${gs.map(q=>{ const [a,b]=punkte(q),ok=gFertig(q); return `<li class="${ok?'fertig':''} ${laufend===q?'dran':''}" style="--c:${q.farbe};--p:${anteil(q)}%">${S.bilder[q.id]?`<span class="foto" data-foto="${esc(q.id)}"></span>`:''}<b>${esc(q.name)}</b>${ok?HAKEN:`<span class="zahl">${a}/${b}</span>`}</li>` }).join('')}</ul></div></div>`;
-  fotosSetzen(); ovSetzen(); tick();
+  fotosSetzen(); ovMessen(); ovSetzen(); tick();
 }
+// Größe per Skript, damit auch der ältere Browser in OBS mitkommt. Die Liste zeigt nie alles auf einmal, so bleibt sie immer in Bewegung.
+function ovMessen(){ const o=$('.ov'); if(!o) return; const k=innerWidth/400,f=$('.ov-fenster');
+  o.style.transform=`scale(${k})`; o.style.maxHeight=innerHeight/k+'px'; f.style.maxHeight=Math.max(200,f.firstElementChild.offsetHeight-140)+'px' }
+if(OVERLAY) addEventListener('resize',ovMessen);
 function ovSetzen(){ const u=$('.ov-fenster ul'); if(u) u.style.transform=`translateY(${-ovY}px)` }
 function ovLaufen(t){
   const f=$('.ov-fenster'), dt=Math.min(.1,(t-ovZeit)/1000); ovZeit=t;
